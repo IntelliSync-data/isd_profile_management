@@ -9,23 +9,28 @@
         </record>
 
         <!-- Normal User Group -->
+        <record id="privilege_module_category_profile_management" model="res.groups.privilege">
+            <field name="name">Profile Management</field>
+            <field name="category_id" ref="module_category_profile_management"/>
+        </record>
+
         <record id="group_profile_student_only" model="res.groups">
             <field name="name">Normal</field>
-            <field name="category_id" ref="module_category_profile_management"/>
+            <field name="privilege_id" ref="privilege_module_category_profile_management"/>
             <field name="comment">Normal users can view and interact with their own profiles</field>
         </record>
 
         <!-- Profile Manager Group -->
         <record id="group_profile_manager" model="res.groups">
             <field name="name">Manager</field>
-            <field name="category_id" ref="module_category_profile_management"/>
+            <field name="privilege_id" ref="privilege_module_category_profile_management"/>
             <field name="comment">Managers can create profiles, assign users, and confirm payments</field>
         </record>
 
         <!-- Admin Group (full access, implies Manager + Normal) -->
         <record id="group_profile_admin" model="res.groups">
             <field name="name">Admin</field>
-            <field name="category_id" ref="module_category_profile_management"/>
+            <field name="privilege_id" ref="privilege_module_category_profile_management"/>
             <field name="implied_ids" eval="[(4, ref('group_profile_manager')), (4, ref('group_profile_student_only'))]"/>
             <field name="comment">Full access to all menus and features</field>
         </record>

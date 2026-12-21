@@ -21,7 +21,7 @@
         <field name="name">profile.step.form</field>
         <field name="model">profile.step</field>
         <field name="priority">1</field>
-        <field name="groups_id" eval="[(6, 0, [ref('isd_profile_management.group_profile_manager')])]"/>
+        <field name="group_ids" eval="[(6, 0, [ref('isd_profile_management.group_profile_manager')])]"/>
         <field name="arch" type="xml">
             <form string="Step" create="true" edit="true">
                 <header>
@@ -120,7 +120,7 @@
                 <filter string="Inactive" name="inactive" domain="[('state','=','inactive')]"/>
                 <filter string="Mandatory" name="mandatory" domain="[('is_mandatory','=',True)]"/>
                 <filter string="Optional" name="optional" domain="[('is_mandatory','=',False)]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Status" name="group_state" context="{'group_by':'state'}"/>
                     <filter string="Mandatory" name="group_mandatory" context="{'group_by':'is_mandatory'}"/>
                 </group>
@@ -195,7 +195,7 @@
         <field name="view_mode">list,form</field>
         <field name="path">pm-steps</field>
         <field name="view_id" ref="view_profile_step_tree"/>
-        <field name="groups_id" eval="[(6, 0, [ref('isd_profile_management.group_profile_manager')])]"/>
+        <field name="group_ids" eval="[(6, 0, [ref('isd_profile_management.group_profile_manager')])]"/>
         <field name="context">{'create': True, 'edit': True}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">

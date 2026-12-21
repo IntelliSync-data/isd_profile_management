@@ -192,7 +192,7 @@ class ProfilePayment(models.Model):
     
     def _notify_managers(self):
         """Notify managers about new payment submission"""
-        managers = self.env['res.users'].search([('groups_id', 'in', self.env.ref('isd_profile_management.group_profile_manager').id)])
+        managers = self.env['res.users'].search([('group_ids', 'in', self.env.ref('isd_profile_management.group_profile_manager').id)])
         
         for manager in managers:
             self.activity_schedule(

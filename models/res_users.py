@@ -34,13 +34,13 @@ class ResUsers(models.Model):
             # Don't assign to admin or system users
             if user.login not in ['admin', '__system__']:
                 # Check if user already has manager group (from data.xml or manual assignment)
-                if manager_group and manager_group.id in user.groups_id.ids:
+                if manager_group and manager_group.id in user.group_ids.ids:
                     # User is a manager - set manager flag, don't assign student_only group
                     
                     user.is_profile_manager = True
                 elif student_only_group:
                     # User is a regular student - assign student_only group
-                    user.groups_id = [(4, student_only_group.id)]
+                    user.group_ids = [(4, student_only_group.id)]
                     user.is_profile_student = True
         
         return users

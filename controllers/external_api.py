@@ -16,7 +16,7 @@ class ExternalProfileAPIController(http.Controller):
     For external websites that don't have user login
     """
 
-    @http.route('/api/profile/package-info', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/package-info', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def get_package_info(self, **kwargs):
         try:
             lang = self._apply_lang(kwargs)
@@ -90,7 +90,7 @@ class ExternalProfileAPIController(http.Controller):
                 'error_code': 'INTERNAL_ERROR'
             }
 
-    @http.route('/api/profile/create', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/create', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def create_profile_package(self, **kwargs):
         """
         Create profile package for external user
@@ -390,7 +390,7 @@ class ExternalProfileAPIController(http.Controller):
                 'error_code': 'INTERNAL_ERROR'
             }
 
-    @http.route('/api/profile/confirm-payment', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/confirm-payment', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def confirm_payment(self, **kwargs):
         """
         Confirm payment for profile package
@@ -651,7 +651,7 @@ class ExternalProfileAPIController(http.Controller):
             'payment_status': payments[0].user_profile_id.payment_status,
         })
 
-    @http.route('/api/profile/create-payment', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/create-payment', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def create_payment(self, **kwargs):
         """
         Start a new payment on an order that already exists.
@@ -779,7 +779,7 @@ class ExternalProfileAPIController(http.Controller):
                 'error_code': 'INTERNAL_ERROR'
             }
 
-    @http.route('/api/profile/cancel-order', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/cancel-order', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def cancel_order(self, **kwargs):
         """
         Give up an order that was never paid, and put its child back on offer.
@@ -840,7 +840,7 @@ class ExternalProfileAPIController(http.Controller):
                 'error_code': 'INTERNAL_ERROR'
             }
 
-    @http.route('/api/profile/order-info', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/order-info', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def get_order_info(self, **kwargs):
         """
         Everything a checkout page needs about one order and its current payment.
@@ -994,7 +994,7 @@ class ExternalProfileAPIController(http.Controller):
                 'error_code': 'INTERNAL_ERROR'
             }
 
-    @http.route('/api/profile/check-payment', type='json', auth='public', methods=['POST'], csrf=False, cors='*')
+    @http.route('/api/profile/check-payment', type='jsonrpc', auth='public', methods=['POST'], csrf=False, cors='*')
     def check_payment_status(self, **kwargs):
         """
         Check payment status for profile package

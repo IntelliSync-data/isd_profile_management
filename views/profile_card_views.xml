@@ -12,7 +12,7 @@
                 <field name="total_cost"/>
                 <field name="total_steps"/>
                 <templates>
-                    <t t-name="kanban-box">
+                    <t t-name="card">
                         <div class="oe_kanban_card oe_kanban_global_click" style="border: 1px solid #dee2e6; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); margin: 8px;">
                             <!-- Top border accent -->
                             <div style="height: 3px; background: #007cba; border-radius: 8px 8px 0 0;"></div>

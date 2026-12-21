@@ -116,7 +116,7 @@
                 <field name="create_date"/>
                 <field name="create_uid"/>
                 <templates>
-                    <t t-name="kanban-box">
+                    <t t-name="card">
                         <div class="oe_kanban_card oe_kanban_global_click" style="margin: 8px; border: 2px solid #875A7B; border-radius: 12px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); min-width: 350px; width: 350px;">
                             <div class="oe_kanban_content" style="padding: 16px;">
                                 <!-- Header with title and status -->
@@ -210,7 +210,7 @@
                 <separator/>
                 <filter string="Live" name="type_live" domain="[('package_type','=','live')]"/>
                 <filter string="Demo" name="type_demo" domain="[('package_type','=','demo')]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Status" name="group_state" context="{'group_by':'state'}"/>
                     <filter string="Type" name="group_package_type" context="{'group_by':'package_type'}"/>
                     <filter string="Created By" name="group_create_uid" context="{'group_by':'create_uid'}"/>

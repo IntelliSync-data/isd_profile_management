@@ -92,7 +92,7 @@
                 <field name="payment_date"/>
                 <field name="state"/>
                 <templates>
-                    <t t-name="kanban-box">
+                    <t t-name="card">
                         <div>
                             <div>
                                 <div>
@@ -141,7 +141,7 @@
                 <filter string="Rejected" name="rejected" domain="[('state','=','rejected')]"/>
                 <separator/>
                 <filter string="My Payments" name="my_payments" domain="[('partner_id.user_ids', 'in', [uid])]"/>
-                <group expand="0" string="Group By">
+                <group>
                     <filter string="Customer" name="group_customer" context="{'group_by':'partner_id'}"/>
                     <filter string="Profile" name="group_profile" context="{'group_by':'profile_id'}"/>
                     <filter string="Status" name="group_state" context="{'group_by':'state'}"/>

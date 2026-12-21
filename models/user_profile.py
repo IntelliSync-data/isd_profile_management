@@ -35,9 +35,10 @@ class UserProfile(models.Model):
         default=lambda self: self._generate_order_code(),
         help='Public reference for this order, used by the customer order page')
 
-    _sql_constraints = [
-        ('order_code_unique', 'unique(order_code)', 'Order code must be unique!'),
-    ]
+    _order_code_unique = models.Constraint(
+        'unique(order_code)',
+        'Order code must be unique!',
+    )
 
     @api.model
     def _generate_order_code(self, length=12):
@@ -125,13 +126,13 @@ class UserProfile(models.Model):
         help='Frozen total cost at time of first payment confirmation')
     total_cost = fields.Float(
         string='Total Cost', compute='_compute_costs', store=True,
-        group_operator='sum')
+        aggregator='sum')
     paid_amount = fields.Float(
         string='Paid Amount', compute='_compute_costs', store=True,
-        group_operator='sum')
+        aggregator='sum')
     remaining_amount = fields.Float(
         string='Remaining Amount', compute='_compute_costs', store=True,
-        group_operator='sum')
+        aggregator='sum')
 
     # Manager Assignment
     assigned_to = fields.Many2one(
@@ -205,6 +206,12 @@ class UserProfile(models.Model):
             return fields.Datetime.to_string(
                 tz.localize(naive).astimezone(pytz.utc).replace(tzinfo=None))
 
+        # Odoo 19 hands '=' / '!=' over as 'in' / 'not in' with a set of days
+        if operator in ('in', 'not in'):
+            windows = [['&'] + self._search_create_date_local('=', day) for day in value]
+            domain = ['|'] * (len(windows) - 1) + [term for window in windows for term in window] \
+                if windows else [('id', '=', False)]
+            return domain if operator == 'in' else ['!'] + domain
         day = fields.Date.to_date(value)
         if operator == '=':
             return [('create_date', '>=', boundary(day)),
@@ -1559,7 +1566,7 @@ class UserStep(models.Model):
         raw = {
             'order_name': profile.name or '',
             'customer_name': partner.name or '',
-            'customer_phone': partner.phone or partner.mobile or '',
+            'customer_phone': partner.phone or '',
             'customer_email': partner.email or '',
             'customer_address': ', '.join(filter(None, [
                 partner.street, partner.street2, partner.city,
@@ -1607,7 +1614,7 @@ class UserStep(models.Model):
 
     def _notify_manager_completion(self):
         """Notify manager about step completion"""
-        managers = self.env['res.users'].search([('groups_id', 'in', self.env.ref(
+        managers = self.env['res.users'].search([('group_ids', 'in', self.env.ref(
             'isd_profile_management.group_profile_manager').id)])
 
         for manager in managers:
