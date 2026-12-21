@@ -4,3 +4,5 @@
 # the manifest loads menu_items_override.xml, so any environment without a
 # version of its own - main, ehub, a fresh database - installed against a file
 # that was not there and brought the whole registry down with it.
+__pycache__/
+*.pyc
