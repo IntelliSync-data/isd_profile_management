@@ -209,7 +209,13 @@ class ExternalProfileAPIController(http.Controller):
 
             # Find or create contact by email
             Partner = request.env['res.partner'].sudo()
-            partner = Partner.search([('email', '=', email)], limit=1)
+            domain = [('email', '=', email)]
+            # isd_affiliate gives an affiliate a contact of its own, even with a
+            # customer's email: the order belongs to the customer's contact, never
+            # to the affiliate's. Guarded because isd_affiliate is not a dependency.
+            if 'is_affiliate' in Partner._fields:
+                domain.append(('is_affiliate', '=', False))
+            partner = Partner.search(domain, limit=1)
             if not partner:
                 partner_vals = {
                     # fall back to the email local part when the caller sends no name
