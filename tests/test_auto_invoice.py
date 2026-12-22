@@ -91,6 +91,9 @@ class TestAutoInvoice(TransactionCase):
         settings = self.env['res.config.settings'].create({
             'pm_enable_invoiced_stage': False, 'pm_auto_create_invoice': True})
         self.assertTrue(settings.pm_invoicing_installed)
+        # The settings form reads it through onchange, not create
+        form = self.env['res.config.settings'].onchange({}, [], {'pm_invoicing_installed': {}})
+        self.assertTrue(form['value']['pm_invoicing_installed'])
         settings.execute()
         self.assertNotEqual(self.param.get_param('isd_profile_management.pm_auto_create_invoice'), 'True',
                             'no auto invoicing without the Invoiced stage')
