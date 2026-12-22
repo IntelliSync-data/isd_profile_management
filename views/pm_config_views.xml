@@ -11,6 +11,52 @@
                 <app data-string="Profile Management"
                     string="Profile Management"
                     name="isd_profile_management">
+                    <div class="app_settings_block" data-string="General" string="General" data-key="general" groups="base.group_user">
+                        <h2>General</h2>
+                        <div class="row mt16 o_settings_container">
+                            <div class="col-12 col-lg-6 o_setting_box">
+                                <div class="o_setting_left_pane"></div>
+                                <div class="o_setting_right_pane">
+                                    <label for="pm_order_link"/>
+                                    <div class="text-muted">
+                                        Page where customers open their own order, e.g. https://bloompod.vn/order.html.
+                                        <code>?order=&lt;order code&gt;</code> is appended automatically and the result is
+                                        shown under the QR code at checkout
+                                    </div>
+                                    <field name="pm_order_link" class="mt-2" placeholder="https://bloompod.vn/order.html"/>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-6 o_setting_box">
+                                <div class="o_setting_left_pane">
+                                    <field name="pm_enable_invoiced_stage"/>
+                                </div>
+                                <div class="o_setting_right_pane">
+                                    <label for="pm_enable_invoiced_stage"/>
+                                    <div class="text-muted">
+                                        Adds the Invoiced stage after Completed, plus a Mark Invoiced button on completed orders
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-lg-6 o_setting_box" invisible="not pm_enable_invoiced_stage">
+                                <field name="pm_invoicing_installed" invisible="1"/>
+                                <div class="o_setting_left_pane">
+                                    <field name="pm_auto_create_invoice" readonly="not pm_invoicing_installed"/>
+                                </div>
+                                <div class="o_setting_right_pane">
+                                    <label for="pm_auto_create_invoice"/>
+                                    <div class="text-muted">
+                                        When an order is completed, its customer invoice is created and confirmed
+                                        in Invoicing, and the order moves to Invoiced
+                                    </div>
+                                    <div class="alert alert-warning mt-2 small" role="alert"
+                                         invisible="pm_invoicing_installed">
+                                        Install the Invoicing app first to turn this on.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="app_settings_block" data-string="Payment Webhook" string="Payment Webhook" data-key="payment_webhook" groups="base.group_user">
                         <h2>Payment Webhook</h2>
                         <div class="alert alert-info" role="alert">
