@@ -72,12 +72,10 @@ class ResConfigSettings(models.TransientModel):
         help='When an order is completed, create and confirm its customer invoice in '
              'Invoicing and move the order to Invoiced. Needs the Invoicing app.'
     )
-    pm_invoicing_installed = fields.Boolean(compute='_compute_pm_invoicing_installed')
-
-    def _compute_pm_invoicing_installed(self):
-        installed = 'account.move' in self.env
-        for settings in self:
-            settings.pm_invoicing_installed = installed
+    # A default, not a compute: the settings form reads a new record through
+    # onchange, which leaves a compute without dependencies at False
+    pm_invoicing_installed = fields.Boolean(
+        default=lambda self: 'account.move' in self.env, readonly=True)
 
     @api.onchange('pm_enable_invoiced_stage')
     def _onchange_pm_enable_invoiced_stage(self):
