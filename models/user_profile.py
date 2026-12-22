@@ -70,6 +70,11 @@ class UserProfile(models.Model):
     invoice_number = fields.Char(string='Invoice Number', tracking=True, copy=False)
     invoice_date = fields.Date(string='Invoice Date', tracking=True, copy=False)
     show_invoiced_stage = fields.Boolean(compute='_compute_show_invoiced_stage')
+    # The customer invoice made by Auto Create Invoice. An id, not a Many2one:
+    # account.move only exists when the Invoicing app is installed, which this
+    # module does not depend on.
+    invoice_move_ref = fields.Integer(string='Invoice Record', copy=False, readonly=True)
+    can_create_invoice = fields.Boolean(compute='_compute_show_invoiced_stage')
 
     # Payment Status
     payment_status = fields.Selection([
@@ -237,8 +242,18 @@ class UserProfile(models.Model):
 
     def _compute_show_invoiced_stage(self):
         enabled = self._invoiced_stage_enabled()
+        auto = self._auto_invoice_enabled()
         for record in self:
             record.show_invoiced_stage = enabled
+            record.can_create_invoice = auto and record.state == 'completed' and not record.invoice_move_ref
+
+    @api.model
+    def _auto_invoice_enabled(self):
+        """Auto Create Invoice is on, the Invoiced stage too, and Invoicing is installed"""
+        get = self.env['ir.config_parameter'].sudo().get_param
+        return ('account.move' in self.env
+                and get('isd_profile_management.pm_enable_invoiced_stage', 'False') == 'True'
+                and get('isd_profile_management.pm_auto_create_invoice', 'False') == 'True')
 
     @api.depends('payment_ids.payment_method_id', 'payment_ids.state',
                  'payment_ids.isd_transaction_id', 'payment_ids.transaction_id')
@@ -343,12 +358,18 @@ class UserProfile(models.Model):
             remaining_before = {
                 record.id: record._remaining_to_charge() for record in self}
 
+        becoming_completed = self.browse()
+        if vals.get('state') == 'completed' and self._auto_invoice_enabled():
+            becoming_completed = self.filtered(lambda r: r.state != 'completed')
+
         res = super().write(vals)
 
         if becoming_paid:
             becoming_paid._confirm_open_payments_on_paid()
         if remaining_before:
             self._sync_open_payments_to_price(remaining_before)
+        if becoming_completed:
+            becoming_completed._auto_create_invoices()
         return res
 
     @api.model
@@ -822,6 +843,84 @@ class UserProfile(models.Model):
         return {
             'type': 'ir.actions.client',
             'tag': 'reload',
+        }
+
+    # ------------------------------------------------------------ auto invoice
+    def _invoice_values(self):
+        """The customer invoice of one order: one line, the order price, no tax on top"""
+        self.ensure_one()
+        label = self.profile_id.name or _('Order')
+        if self.order_code:
+            label = '%s - %s' % (label, self.order_code)
+        return {
+            'move_type': 'out_invoice',
+            'partner_id': self.partner_id.id,
+            'currency_id': (self.currency_id or self.env.company.currency_id).id,
+            'invoice_date': fields.Date.context_today(self),
+            'invoice_origin': self.order_code or self.name,
+            'ref': self.order_code or False,
+            'invoice_line_ids': [(0, 0, {
+                'name': label,
+                'quantity': 1,
+                'price_unit': self.total_cost,
+                'tax_ids': [(6, 0, [])],
+            })],
+        }
+
+    def _auto_invoice_create_move(self):
+        """Create the draft invoice of one order. Other modules may make it
+        another way (from a Sale Order, for one) and return it here."""
+        self.ensure_one()
+        return self.env['account.move'].sudo().create(self._invoice_values())
+
+    def _auto_create_invoices(self):
+        """Create, confirm and record the invoice of each completed order.
+
+        A failure is posted on the order and leaves it Completed: completing
+        an order must never fail because of accounting. The Create Invoice
+        button tries again.
+        """
+        if 'account.move' not in self.env:
+            return
+        from markupsafe import Markup, escape
+        for order in self:
+            if order.state != 'completed' or order.invoice_move_ref:
+                continue
+            if not order.partner_id:
+                order.message_post(body=_("No invoice created: the order has no customer."))
+                continue
+            if not order.total_cost:
+                order.message_post(body=_("No invoice created: the order total is zero."))
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    move = order._auto_invoice_create_move()
+                    if move.state == 'draft':
+                        move.action_post()
+                    order.write({'invoice_move_ref': move.id})
+                    order.action_mark_invoiced(invoice_number=move.name, invoice_date=move.invoice_date)
+            except Exception as error:
+                _logger.exception('isd_profile_management: could not invoice order %s', order.order_code)
+                order.message_post(body=Markup('%s<br/>%s') % (
+                    _("The invoice could not be created automatically:"), escape(str(error))))
+
+    def action_create_invoice(self):
+        """Try Auto Create Invoice again on a completed order"""
+        if not self._auto_invoice_enabled():
+            raise ValidationError(_("Auto Create Invoice is off in Profile Management settings."))
+        self._auto_create_invoices()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    def action_view_invoice(self):
+        self.ensure_one()
+        if not self.invoice_move_ref or 'account.move' not in self.env:
+            raise ValidationError(_("This order has no invoice."))
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'account.move',
+            'res_id': self.invoice_move_ref,
+            'view_mode': 'form',
+            'views': [(False, 'form')],
         }
 
     def action_cancel_profile(self):

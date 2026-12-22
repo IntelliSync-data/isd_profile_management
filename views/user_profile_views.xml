@@ -70,6 +70,10 @@
                             class="btn-success"
                             invisible="not show_invoiced_stage or state != 'completed'"
                             groups="isd_profile_management.group_profile_manager"/>
+                    <button name="action_create_invoice" string="Create Invoice" type="object"
+                            class="btn-primary" invisible="not can_create_invoice"
+                            groups="isd_profile_management.group_profile_manager"/>
+                    <field name="can_create_invoice" invisible="1"/>
                     <button name="action_cancel_profile" string="Cancel" type="object"
                             class="btn-danger" invisible="state in ['completed', 'invoiced', 'cancelled']"
                             groups="isd_profile_management.group_profile_manager"/>
@@ -82,6 +86,16 @@
                            invisible="not show_invoiced_stage"/>
                 </header>
                 <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_invoice" type="object" class="oe_stat_button"
+                                icon="fa-file-text-o" invisible="not invoice_move_ref"
+                                groups="isd_profile_management.group_profile_manager">
+                            <div class="o_stat_info">
+                                <span class="o_stat_text">Invoice</span>
+                            </div>
+                        </button>
+                    </div>
+                    <field name="invoice_move_ref" invisible="1"/>
                     <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger"
                             invisible="active"/>
                     <field name="active" invisible="1"/>

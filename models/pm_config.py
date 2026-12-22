@@ -1,6 +1,7 @@
 import secrets
 
 from odoo import models, fields, api, _
+from odoo.exceptions import UserError
 
 class ResConfigSettings(models.TransientModel):
     _inherit = 'res.config.settings'
@@ -64,6 +65,34 @@ class ResConfigSettings(models.TransientModel):
         default=False,
         help='Adds the Invoiced stage after Completed, plus the Mark Invoiced button on orders'
     )
+    pm_auto_create_invoice = fields.Boolean(
+        string='Auto Create Invoice',
+        config_parameter='isd_profile_management.pm_auto_create_invoice',
+        default=False,
+        help='When an order is completed, create and confirm its customer invoice in '
+             'Invoicing and move the order to Invoiced. Needs the Invoicing app.'
+    )
+    pm_invoicing_installed = fields.Boolean(compute='_compute_pm_invoicing_installed')
+
+    def _compute_pm_invoicing_installed(self):
+        installed = 'account.move' in self.env
+        for settings in self:
+            settings.pm_invoicing_installed = installed
+
+    @api.onchange('pm_enable_invoiced_stage')
+    def _onchange_pm_enable_invoiced_stage(self):
+        if not self.pm_enable_invoiced_stage:
+            self.pm_auto_create_invoice = False
+
+    def set_values(self):
+        for settings in self:
+            if settings.pm_auto_create_invoice:
+                if not settings.pm_enable_invoiced_stage:
+                    # Auto invoicing ends in the Invoiced stage: without it, it has nowhere to go
+                    settings.pm_auto_create_invoice = False
+                elif 'account.move' not in self.env:
+                    raise UserError(_('Install the Invoicing app before turning on Auto Create Invoice.'))
+        return super().set_values()
 
     # Customer Order Page
     pm_order_link = fields.Char(
