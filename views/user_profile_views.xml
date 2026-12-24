@@ -73,6 +73,9 @@
                     <button name="action_create_invoice" string="Create Invoice" type="object"
                             class="btn-primary" invisible="not can_create_invoice"
                             groups="isd_profile_management.group_profile_manager"/>
+                    <button name="action_revert_to_complete" string="Revert Complete" type="object"
+                            class="btn-warning" invisible="state != 'invoiced'"
+                            groups="isd_profile_management.group_profile_admin"/>
                     <field name="can_create_invoice" invisible="1"/>
                     <button name="action_cancel_profile" string="Cancel" type="object"
                             class="btn-danger" invisible="state in ['completed', 'invoiced', 'cancelled']"

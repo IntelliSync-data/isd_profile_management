@@ -359,7 +359,8 @@ class UserProfile(models.Model):
                 record.id: record._remaining_to_charge() for record in self}
 
         becoming_completed = self.browse()
-        if vals.get('state') == 'completed' and self._auto_invoice_enabled():
+        if (vals.get('state') == 'completed' and self._auto_invoice_enabled()
+                and not self.env.context.get('isd_revert_to_complete')):
             becoming_completed = self.filtered(lambda r: r.state != 'completed')
 
         res = super().write(vals)
@@ -844,6 +845,44 @@ class UserProfile(models.Model):
             'type': 'ir.actions.client',
             'tag': 'reload',
         }
+
+    def action_revert_to_complete(self):
+        """Admin-only: step an Invoiced order back to Completed, deleting its invoice.
+
+        Suppresses Auto Create Invoice on this write, or the order would be
+        invoiced again immediately - the whole point of reverting is to fix
+        something first and invoice again later, by hand or on the next
+        legitimate 'completed' transition.
+        """
+        if not self._is_payment_admin():
+            raise ValidationError(_(
+                "Only an administrator can revert an invoiced order back to Completed."))
+        for record in self:
+            if record.state != 'invoiced':
+                raise ValidationError(_("Only invoiced orders can be reverted to Completed."))
+            record._delete_invoice()
+            record.with_context(isd_revert_to_complete=True).write({
+                'state': 'completed',
+                'invoice_number': False,
+                'invoice_date': False,
+            })
+            record.message_post(body=_("Order reverted from Invoiced back to Completed"))
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'reload',
+        }
+
+    def _delete_invoice(self):
+        """Delete the account.move Auto Create Invoice made for this order, if any."""
+        self.ensure_one()
+        if self.invoice_move_ref and 'account.move' in self.env:
+            move = self.env['account.move'].sudo().browse(self.invoice_move_ref)
+            if move.exists():
+                if move.state != 'draft':
+                    move.button_draft()
+                move.unlink()
+        self.invoice_move_ref = False
 
     # ------------------------------------------------------------ auto invoice
     def _invoice_values(self):
