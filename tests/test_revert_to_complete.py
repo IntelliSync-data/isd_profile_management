@@ -74,3 +74,20 @@ class TestRevertToComplete(TransactionCase):
         self.assertEqual(order.state, 'completed')
         with self.assertRaises(ValidationError):
             order.with_user(self.admin).action_revert_to_complete()
+
+    def test_revert_old_data_with_no_invoice(self):
+        """Orders invoiced by hand (wizard, auto off) or from before this
+        feature existed have invoice_move_ref = 0: revert must still work."""
+        self.param.set_param('isd_profile_management.pm_auto_create_invoice', 'False')
+        order = self.env['user.profile'].create({
+            'partner_id': self.buyer.id, 'profile_id': self.package.id, 'locked_cost': 1500.0})
+        order.write({'state': 'completed'})
+        order.action_mark_invoiced(invoice_number='MANUAL-001')
+        self.assertEqual(order.state, 'invoiced')
+        self.assertFalse(order.invoice_move_ref, 'no account.move behind this one')
+
+        order.with_user(self.admin).action_revert_to_complete()
+
+        self.assertEqual(order.state, 'completed')
+        self.assertFalse(order.invoice_move_ref)
+        self.assertFalse(order.invoice_number)
