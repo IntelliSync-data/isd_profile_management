@@ -2659,3 +2659,50 @@ msgid ""
 msgstr ""
 "Đơn %s đã thanh toán xong nên không sửa giá được nữa. Liên hệ quản trị viên "
 "nếu thật sự cần đổi."
+
+#. module: isd_profile_management
+#: model:ir.model.fields,selection:isd_profile_management.field_user_profile__state
+#: model:ir.ui.view,arch_db:isd_profile_management.view_user_profile_search
+msgid "Receipted"
+msgstr "Đã tạo biên nhận"
+
+#. module: isd_profile_management
+#: model:ir.ui.view,arch_db:isd_profile_management.view_user_profile_form
+msgid "Make Receipt"
+msgstr "Tạo biên nhận"
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "No receipt made: the order has no customer."
+msgstr "Chưa tạo biên nhận: đơn hàng chưa có khách hàng."
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "No receipt made: the order total is zero."
+msgstr "Chưa tạo biên nhận: tổng tiền đơn hàng bằng 0."
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "Receipt made: invoice %s created in Invoicing."
+msgstr "Đã tạo biên nhận: hóa đơn %s đã được tạo trong Hóa đơn."
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "The receipt could not be made:"
+msgstr "Không tạo được biên nhận:"
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "E-invoice %s signed: order invoiced."
+msgstr "Hóa đơn điện tử %s đã ký: đơn hàng chuyển sang Đã xuất hóa đơn."
+
+#. module: isd_profile_management
+#. odoo-python
+#: code:addons/isd_profile_management/models/user_profile.py:0
+msgid "The e-invoice of this order was deleted: invoice %s removed and order cancelled."
+msgstr "Hóa đơn điện tử của đơn này đã bị xóa: đã xóa hóa đơn %s và hủy đơn hàng."

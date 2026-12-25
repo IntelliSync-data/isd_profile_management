@@ -63,14 +63,17 @@ class ResConfigSettings(models.TransientModel):
         string='Enable Invoiced Stage',
         config_parameter='isd_profile_management.pm_enable_invoiced_stage',
         default=False,
-        help='Adds the Invoiced stage after Completed, plus the Mark Invoiced button on orders'
+        help='Adds the Receipted and Invoiced stages after Completed, the Make Receipt '
+             'button (with the Invoicing app) and the Mark Invoiced button on orders'
     )
     pm_auto_create_invoice = fields.Boolean(
         string='Auto Create Invoice',
         config_parameter='isd_profile_management.pm_auto_create_invoice',
         default=False,
         help='When an order is completed, create and confirm its customer invoice in '
-             'Invoicing and move the order to Invoiced. Needs the Invoicing app.'
+             'Invoicing and move the order to Receipted. When off, use the Make Receipt '
+             'button. The order moves to Invoiced once the e-invoice is signed. '
+             'Needs the Invoicing app.'
     )
     # A default, not a compute: the settings form reads a new record through
     # onchange, which leaves a compute without dependencies at False
