@@ -35,7 +35,7 @@ class TestRevertToComplete(TransactionCase):
         order = self.env['user.profile'].create({
             'partner_id': self.buyer.id, 'profile_id': self.package.id, 'locked_cost': 1500.0})
         order.write({'state': 'completed'})
-        self.assertEqual(order.state, 'invoiced', 'auto invoice should have moved it on')
+        self.assertEqual(order.state, 'receipted', 'auto invoice should have moved it on')
         self.assertTrue(order.invoice_move_ref)
         return order
 
@@ -64,7 +64,7 @@ class TestRevertToComplete(TransactionCase):
         order = self._invoiced_order()
         with self.assertRaises(ValidationError):
             order.with_user(self.manager).action_revert_to_complete()
-        self.assertEqual(order.state, 'invoiced', 'the refused revert must not have changed anything')
+        self.assertEqual(order.state, 'receipted', 'the refused revert must not have changed anything')
 
     def test_cannot_revert_a_merely_completed_order(self):
         self.param.set_param('isd_profile_management.pm_auto_create_invoice', 'False')

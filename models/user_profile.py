@@ -866,15 +866,16 @@ class UserProfile(models.Model):
             raise ValidationError(_(
                 "Only an administrator can revert an invoiced order back to Completed."))
         for record in self:
-            if record.state != 'invoiced':
-                raise ValidationError(_("Only invoiced orders can be reverted to Completed."))
+            if record.state not in ('receipted', 'invoiced'):
+                raise ValidationError(_("Only receipted or invoiced orders can be reverted to Completed."))
+            previous = dict(record._fields['state']._description_selection(record.env))[record.state]
             record._delete_invoice()
             record.with_context(isd_revert_to_complete=True).write({
                 'state': 'completed',
                 'invoice_number': False,
                 'invoice_date': False,
             })
-            record.message_post(body=_("Order reverted from Invoiced back to Completed"))
+            record.message_post(body=_("Order reverted from %s back to Completed") % previous)
 
         return {
             'type': 'ir.actions.client',
