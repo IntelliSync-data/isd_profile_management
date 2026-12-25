@@ -22,12 +22,12 @@ class TestRevertToComplete(TransactionCase):
         cls.buyer = cls.env['res.partner'].create({'name': 'Khach Mua', 'email': 'buyer@revert.test'})
         cls.manager = cls.env['res.users'].create({
             'name': 'Manager Only', 'login': 'revert_manager@test.com', 'email': 'revert_manager@test.com',
-            'groups_id': [(6, 0, [
+            'group_ids': [(6, 0, [
                 cls.env.ref('base.group_user').id,
                 cls.env.ref('isd_profile_management.group_profile_manager').id])]})
         cls.admin = cls.env['res.users'].create({
             'name': 'Profile Admin', 'login': 'revert_admin@test.com', 'email': 'revert_admin@test.com',
-            'groups_id': [(6, 0, [
+            'group_ids': [(6, 0, [
                 cls.env.ref('base.group_user').id,
                 cls.env.ref('isd_profile_management.group_profile_admin').id])]})
 
