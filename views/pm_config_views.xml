@@ -33,7 +33,8 @@
                                 <div class="o_setting_right_pane">
                                     <label for="pm_enable_invoiced_stage"/>
                                     <div class="text-muted">
-                                        Adds the Invoiced stage after Completed, plus a Mark Invoiced button on completed orders
+                                        Adds the Receipted and Invoiced stages after Completed. Completed orders get
+                                        a Make Receipt button (needs Invoicing) and a Mark Invoiced button
                                     </div>
                                 </div>
                             </div>
@@ -46,7 +47,9 @@
                                     <label for="pm_auto_create_invoice"/>
                                     <div class="text-muted">
                                         When an order is completed, its customer invoice is created and confirmed
-                                        in Invoicing, and the order moves to Invoiced
+                                        in Invoicing, and the order moves to Receipted. When off, use the Make
+                                        Receipt button on the order. The order moves to Invoiced once the
+                                        e-invoice is signed
                                     </div>
                                     <div class="alert alert-warning mt-2 small" role="alert"
                                          invisible="pm_invoicing_installed">

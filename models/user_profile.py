@@ -62,6 +62,7 @@ class UserProfile(models.Model):
         ('in_progress', 'In Progress'),
         ('pending', 'Pending'),
         ('completed', 'Completed'),
+        ('receipted', 'Receipted'),
         ('invoiced', 'Invoiced'),
         ('cancelled', 'Cancelled'),
     ], string='Stage', default='new', tracking=True,
@@ -232,10 +233,11 @@ class UserProfile(models.Model):
     def _group_expand_state(self, values, domain):
         """Order the Stage groups as declared instead of alphabetically by value"""
         order = [key for key, _label in self._fields['state'].selection]
-        # Keep Invoiced out of the groups unless the setting is on, but never drop
-        # it when orders already sit in that stage
-        if not self._invoiced_stage_enabled() and 'invoiced' not in (values or []):
-            order = [key for key in order if key != 'invoiced']
+        # Keep Receipted and Invoiced out of the groups unless the setting is on,
+        # but never drop one when orders already sit in it
+        if not self._invoiced_stage_enabled():
+            order = [key for key in order
+                     if key not in ('receipted', 'invoiced') or key in (values or [])]
         if not values:
             return order
         return [key for key in order if key in values]
@@ -247,19 +249,25 @@ class UserProfile(models.Model):
             'isd_profile_management.pm_enable_invoiced_stage', 'False')
         return str(value).lower() in ('true', '1')
 
+    @api.depends('state', 'invoice_move_ref')
     def _compute_show_invoiced_stage(self):
         enabled = self._invoiced_stage_enabled()
-        auto = self._auto_invoice_enabled()
+        receipts = self._receipt_enabled()
         for record in self:
             record.show_invoiced_stage = enabled
-            record.can_create_invoice = auto and record.state == 'completed' and not record.invoice_move_ref
+            record.can_create_invoice = (receipts and record.state == 'completed'
+                                         and not record.invoice_move_ref)
+
+    @api.model
+    def _receipt_enabled(self):
+        """Orders can get a receipt: the Invoiced stage is on and Invoicing is installed"""
+        return 'account.move' in self.env and self._invoiced_stage_enabled()
 
     @api.model
     def _auto_invoice_enabled(self):
         """Auto Create Invoice is on, the Invoiced stage too, and Invoicing is installed"""
         get = self.env['ir.config_parameter'].sudo().get_param
-        return ('account.move' in self.env
-                and get('isd_profile_management.pm_enable_invoiced_stage', 'False') == 'True'
+        return (self._receipt_enabled()
                 and get('isd_profile_management.pm_auto_create_invoice', 'False') == 'True')
 
     @api.depends('payment_ids.payment_method_id', 'payment_ids.state',
@@ -366,7 +374,8 @@ class UserProfile(models.Model):
                 record.id: record._remaining_to_charge() for record in self}
 
         becoming_completed = self.browse()
-        if vals.get('state') == 'completed' and self._auto_invoice_enabled():
+        if (vals.get('state') == 'completed' and self._auto_invoice_enabled()
+                and not self.env.context.get('isd_revert_to_complete')):
             becoming_completed = self.filtered(lambda r: r.state != 'completed')
 
         res = super().write(vals)
@@ -811,7 +820,7 @@ class UserProfile(models.Model):
         if not self._invoiced_stage_enabled():
             raise ValidationError(
                 _("The Invoiced stage is disabled in Profile Management settings."))
-        if self.state != 'completed':
+        if self.state not in ('completed', 'receipted'):
             raise ValidationError(
                 _("Only completed orders can be marked as invoiced."))
 
@@ -829,7 +838,7 @@ class UserProfile(models.Model):
     def action_mark_invoiced(self, invoice_number=None, invoice_date=None):
         """Move a completed order to the Invoiced stage, the final stage"""
         for record in self:
-            if record.state != 'completed':
+            if record.state not in ('completed', 'receipted'):
                 raise ValidationError(
                     _("Only completed orders can be marked as invoiced."))
 
@@ -851,6 +860,45 @@ class UserProfile(models.Model):
             'type': 'ir.actions.client',
             'tag': 'reload',
         }
+
+    def action_revert_to_complete(self):
+        """Admin-only: step an Invoiced order back to Completed, deleting its invoice.
+
+        Suppresses Auto Create Invoice on this write, or the order would be
+        invoiced again immediately - the whole point of reverting is to fix
+        something first and invoice again later, by hand or on the next
+        legitimate 'completed' transition.
+        """
+        if not self._is_payment_admin():
+            raise ValidationError(_(
+                "Only an administrator can revert an invoiced order back to Completed."))
+        for record in self:
+            if record.state not in ('receipted', 'invoiced'):
+                raise ValidationError(_("Only receipted or invoiced orders can be reverted to Completed."))
+            previous = dict(record._fields['state']._description_selection(record.env))[record.state]
+            record._delete_invoice()
+            record.with_context(isd_revert_to_complete=True).write({
+                'state': 'completed',
+                'invoice_number': False,
+                'invoice_date': False,
+            })
+            record.message_post(body=_("Order reverted from %s back to Completed") % previous)
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'reload',
+        }
+
+    def _delete_invoice(self):
+        """Delete the account.move Auto Create Invoice made for this order, if any."""
+        self.ensure_one()
+        if self.invoice_move_ref and 'account.move' in self.env:
+            move = self.env['account.move'].sudo().browse(self.invoice_move_ref)
+            if move.exists():
+                if move.state != 'draft':
+                    move.button_draft()
+                move.unlink()
+        self.invoice_move_ref = False
 
     # ------------------------------------------------------------ auto invoice
     def _invoice_values(self):
@@ -881,11 +929,16 @@ class UserProfile(models.Model):
         return self.env['account.move'].sudo().create(self._invoice_values())
 
     def _auto_create_invoices(self):
-        """Create, confirm and record the invoice of each completed order.
+        """Make the receipt of each completed order: create and confirm its
+        customer invoice in Invoicing and move the order to Receipted.
+
+        The order is linked and Receipted before the invoice is confirmed, so an
+        e-invoice module that signs on confirm finds it and moves it on to
+        Invoiced (see _on_invoice_event).
 
         A failure is posted on the order and leaves it Completed: completing
-        an order must never fail because of accounting. The Create Invoice
-        button tries again.
+        an order must never fail because of accounting. The Make Receipt button
+        tries again.
         """
         if 'account.move' not in self.env:
             return
@@ -894,29 +947,71 @@ class UserProfile(models.Model):
             if order.state != 'completed' or order.invoice_move_ref:
                 continue
             if not order.partner_id:
-                order.message_post(body=_("No invoice created: the order has no customer."))
+                order.message_post(body=_("No receipt made: the order has no customer."))
                 continue
             if not order.total_cost:
-                order.message_post(body=_("No invoice created: the order total is zero."))
+                order.message_post(body=_("No receipt made: the order total is zero."))
                 continue
             try:
                 with self.env.cr.savepoint():
                     move = order._auto_invoice_create_move()
+                    order.write({
+                        'invoice_move_ref': move.id,
+                        'invoice_date': move.invoice_date,
+                        'state': 'receipted',
+                    })
                     if move.state == 'draft':
                         move.action_post()
-                    order.write({'invoice_move_ref': move.id})
-                    order.action_mark_invoiced(invoice_number=move.name, invoice_date=move.invoice_date)
+                    order.message_post(body=_("Receipt made: invoice %s created in Invoicing.")
+                                       % escape(move.name or move.display_name))
             except Exception as error:
-                _logger.exception('isd_profile_management: could not invoice order %s', order.order_code)
+                _logger.exception('isd_profile_management: could not make the receipt of order %s',
+                                  order.order_code)
                 order.message_post(body=Markup('%s<br/>%s') % (
-                    _("The invoice could not be created automatically:"), escape(str(error))))
+                    _("The receipt could not be made:"), escape(str(error))))
 
     def action_create_invoice(self):
-        """Try Auto Create Invoice again on a completed order"""
-        if not self._auto_invoice_enabled():
-            raise ValidationError(_("Auto Create Invoice is off in Profile Management settings."))
+        """Make Receipt: create the customer invoice of a completed order"""
+        if not self._receipt_enabled():
+            raise ValidationError(_(
+                "Turn on the Invoiced stage in Profile Management settings and install "
+                "the Invoicing app to make receipts."))
         self._auto_create_invoices()
         return {'type': 'ir.actions.client', 'tag': 'reload'}
+
+    @api.model
+    def _on_invoice_event(self, move, event, invoice_number=None, invoice_date=None):
+        """Called by an e-invoice module (isd_invoice) about the invoice of orders.
+
+        event 'signed': the e-invoice is signed, the order goes to Invoiced.
+        event 'deleted': the e-invoice was deleted, the order loses its invoice
+        and is cancelled. The caller deletes the invoice itself.
+        """
+        from markupsafe import escape
+        orders = self.sudo().search([('invoice_move_ref', 'in', move.ids)])
+        for order in orders:
+            if event == 'signed':
+                if order.state not in ('completed', 'receipted'):
+                    continue
+                vals = {'state': 'invoiced'}
+                if invoice_number:
+                    vals['invoice_number'] = invoice_number
+                if invoice_date:
+                    vals['invoice_date'] = invoice_date
+                order.write(vals)
+                order.message_post(body=_("E-invoice %s signed: order invoiced.")
+                                   % escape(invoice_number or move.display_name))
+            elif event == 'deleted':
+                order.write({
+                    'invoice_move_ref': False,
+                    'invoice_number': False,
+                    'invoice_date': False,
+                    'state': 'cancelled',
+                })
+                order.message_post(body=_("The e-invoice of this order was deleted: "
+                                          "invoice %s removed and order cancelled.")
+                                   % escape(move.name or move.display_name))
+        return orders
 
     def action_view_invoice(self):
         self.ensure_one()
@@ -1701,7 +1796,7 @@ class UserStep(models.Model):
         profile = self.user_profile_id
         if not profile or not profile.profile_id.is_auto_complete:
             return
-        if profile.state in ('completed', 'invoiced'):
+        if profile.state in ('completed', 'receipted', 'invoiced'):
             return
         selected_steps = profile.user_step_ids.filtered('is_selected')
         if selected_steps and all(s.state == 'completed' for s in selected_steps):
